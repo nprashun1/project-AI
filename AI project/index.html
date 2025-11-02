@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Indian Stock Price Predictor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial; text-align: center; padding: 20px; background-color: #f9f9f9; }
+    input, button { padding: 10px; margin: 10px; font-size: 16px; }
+    canvas { max-width: 800px; margin: auto; background: #fff; border: 1px solid #ccc; }
+    #error { color: red; font-weight: bold; }
+    #loading { color: gray; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>Indian Stock Price Predictor (ARIMA)</h1>
+  <input type="text" id="symbol" placeholder="Enter NSE Symbol (e.g., RELIANCE)" title="Use NSE stock ticker symbols like TCS, INFY, HDFCBANK"><br>
+  <button onclick="predict()">Predict</button>
+  <p id="loading"></p>
+  <p id="error"></p>
+  <canvas id="forecastChart"></canvas>
+
+  <script>
+    let forecastChart = null;
+
+    async function predict() {
+      const symbol = document.getElementById('symbol').value.trim().toUpperCase();
+      const errorEl = document.getElementById('error');
+      const loadingEl = document.getElementById('loading');
+      errorEl.textContent = '';
+      loadingEl.textContent = '';
+
+      if (!symbol) {
+        errorEl.textContent = "Please enter a valid NSE stock symbol.";
+        return;
+      }
+
+      loadingEl.textContent = "Fetching prediction for " + symbol + "...";
+
+      try {
+        const res = await fetch(`/predict?symbol=${symbol}`);
+        const data = await res.json();
+        loadingEl.textContent = '';
+
+        if (data.error) {
+          errorEl.textContent = "Error: " + data.error;
+          return;
+        }
+
+        const ctx = document.getElementById('forecastChart').getContext('2d');
+
+        if (forecastChart) {
+          forecastChart.destroy();
+        }
+
+        forecastChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: data.dates,
+            datasets: [{
+              label: `${data.symbol} Forecast`,
+              data: data.prices,
+              borderColor: 'green',
+              backgroundColor: 'rgba(0,128,0,0.1)',
+              fill: true,
+              tension: 0.3
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              title: {
+                display: true,
+                text: `Forecasted Prices for ${data.symbol} (INR)`,
+                font: { size: 18 }
+              },
+              tooltip: {
+                mode: 'index',
+                intersect: false
+              }
+            },
+            scales: {
+              x: {
+                title: { display: true, text: 'Date' }
+              },
+              y: {
+                title: { display: true, text: 'Price (INR)' },
+                beginAtZero: false
+              }
+            }
+          }
+        });
+      } catch (err) {
+        loadingEl.textContent = '';
+        errorEl.textContent = "Failed to fetch prediction.";
+      }
+    }
+  </script>
+</body>
+</html>
